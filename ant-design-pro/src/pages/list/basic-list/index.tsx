@@ -7,6 +7,7 @@ import {
   Card,
   Col,
   Dropdown,
+  Empty,
   Input,
   List,
   Modal,
@@ -165,6 +166,13 @@ export const BasicList: FC = () => {
     setCurrentPage(1); // 重置页码为第1页
   };
   
+  // 清空筛选
+  const handleClearFilter = () => {
+    setStatus('all');
+    setSearchText('');
+    setCurrentPage(1); // 重置页码为第1页
+  };
+  
   const extraContent = (
     <div>
       <Segmented
@@ -259,6 +267,18 @@ export const BasicList: FC = () => {
               loading={loading}
               pagination={paginationProps}
               dataSource={filteredList}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description="没有找到匹配的数据"
+                    actions={
+                      <Button type="primary" onClick={handleClearFilter}>
+                        清空筛选
+                      </Button>
+                    }
+                  />
+                ),
+              }}
               renderItem={(item) => (
                 <List.Item
                   actions={[
