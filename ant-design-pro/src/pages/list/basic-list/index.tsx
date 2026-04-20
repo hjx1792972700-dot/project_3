@@ -7,6 +7,7 @@ import {
   Card,
   Col,
   Dropdown,
+  Empty,
   Input,
   List,
   Modal,
@@ -78,8 +79,12 @@ export const BasicList: FC = () => {
   const [current, setCurrent] = useState<
     Partial<BasicListItemDataType> | undefined
   >(undefined);
+  const [status, setStatus] = useState<string>('all');
+  const [searchText, setSearchText] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  
   const { data: listData, isLoading: loading } = useQuery({
-    queryKey: ['basic-list'],
+    queryKey: ['basic-list', status, searchText, currentPage],
     queryFn: () => queryFakeList({ count: 50 }).then((res) => res.data),
   });
 
@@ -99,22 +104,40 @@ export const BasicList: FC = () => {
   const runListOperation = (method: string, params: any) => {
     postRun({ method, params });
   };
+  
   const list = listData?.list || [];
+  
+  // 过滤数据
+  const filteredList = list.filter(item => {
+    const matchesStatus = status === 'all' || item.status === status;
+    const matchesSearch = searchText === '' || 
+      item.title.toLowerCase().includes(searchText.toLowerCase()) ||
+      item.subDescription.toLowerCase().includes(searchText.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+  
   const paginationProps = {
     showSizeChanger: true,
     showQuickJumper: true,
     pageSize: 5,
-    total: list.length,
+    total: filteredList.length,
+    current: currentPage,
+    onChange: (page: number) => {
+      setCurrentPage(page);
+    },
   };
+  
   const showEditModal = (item: BasicListItemDataType) => {
     setVisible(true);
     setCurrent(item);
   };
+  
   const deleteItem = (id: string) => {
     runListOperation('remove', {
       id,
     });
   };
+  
   const editAndDelete = (
     key: string | number,
     currentItem: BasicListItemDataType,
@@ -130,6 +153,26 @@ export const BasicList: FC = () => {
       });
     }
   };
+  
+  // 处理状态筛选变更
+  const handleStatusChange = (value: string) => {
+    setStatus(value);
+    setCurrentPage(1); // 重置页码为第1页
+  };
+  
+  // 处理搜索
+  const handleSearch = (value: string) => {
+    setSearchText(value);
+    setCurrentPage(1); // 重置页码为第1页
+  };
+  
+  // 清空筛选
+  const handleClearFilter = () => {
+    setStatus('all');
+    setSearchText('');
+    setCurrentPage(1); // 重置页码为第1页
+  };
+  
   const extraContent = (
     <div>
       <Segmented
@@ -139,12 +182,12 @@ export const BasicList: FC = () => {
           { label: '进行中', value: 'progress' },
           { label: '等待中', value: 'waiting' },
         ]}
-        // 如有需要可添加 onChange 事件
+        onChange={handleStatusChange}
       />
       <Search
         className={styles.extraContentSearch}
         placeholder="请输入"
-        onSearch={() => ({})}
+        onSearch={handleSearch}
         variant="filled"
       />
     </div>
@@ -179,11 +222,13 @@ export const BasicList: FC = () => {
     setVisible(false);
     setCurrent({});
   };
+  
   const handleSubmit = (values: BasicListItemDataType) => {
     setDone(true);
     const method = values?.id ? 'update' : 'add';
     runListOperation(method, values);
   };
+  
   return (
     <div>
       <PageContainer>
@@ -221,7 +266,19 @@ export const BasicList: FC = () => {
               rowKey="id"
               loading={loading}
               pagination={paginationProps}
-              dataSource={list}
+              dataSource={filteredList}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description="没有找到匹配的数据"
+                    actions={
+                      <Button type="primary" onClick={handleClearFilter}>
+                        清空筛选
+                      </Button>
+                    }
+                  />
+                ),
+              }}
               renderItem={(item) => (
                 <List.Item
                   actions={[
